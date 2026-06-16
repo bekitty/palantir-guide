@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Palantir — 深度解读 / Deep Dive</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a1a1a;
+    --ink2: #444;
+    --ink3: #777;
+    --ink4: #aaa;
+    --bg: #fafaf8;
+    --bg2: #f2f1ed;
+    --bg3: #eae9e3;
+    --border: rgba(0,0,0,.1);
+    --amber: #b8760f;
+    --amber-bg: #fdf3e3;
+    --teal: #0f6e56;
+    --teal-bg: #e4f5ef;
+    --blue: #1a5fa8;
+    --blue-bg: #e8f0fb;
+    --red-bg: #fce8e8;
+    --red: #8b2020;
+    --accent: #b8760f;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.75;
+  }
+
+  /* ── LANG TOGGLE ── */
+  .lang-bar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2rem;
+    height: 48px;
+  }
+  .lang-bar-title { color: rgba(255,255,255,.5); font-size: 12px; letter-spacing: .05em; }
+  .lang-toggle {
+    display: flex;
+    background: rgba(255,255,255,.1);
+    border-radius: 20px;
+    padding: 3px;
+    gap: 2px;
+  }
+  .lang-btn {
+    padding: 4px 16px;
+    border-radius: 16px;
+    border: none;
+    background: transparent;
+    color: rgba(255,255,255,.5);
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    transition: all .15s;
+  }
+  .lang-btn.active { background: white; color: var(--ink); }
+
+  /* ── NAV ── */
+  .nav {
+    background: white;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 0;
+    overflow-x: auto;
+    padding: 0 2rem;
+  }
+  .nav a {
+    display: block;
+    padding: 14px 16px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink3);
+    text-decoration: none;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: all .15s;
+  }
+  .nav a:hover { color: var(--ink); border-bottom-color: var(--amber); }
+
+  /* ── LAYOUT ── */
+  .page { max-width: 860px; margin: 0 auto; padding: 0 2rem 4rem; }
+
+  /* ── HERO ── */
+  .hero {
+    padding: 4rem 0 3rem;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 3rem;
+  }
+  .hero-eyebrow {
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--amber);
+    margin-bottom: 1rem;
+  }
+  .hero-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(32px, 5vw, 52px);
+    font-weight: 500;
+    line-height: 1.15;
+    color: var(--ink);
+    margin-bottom: 1.25rem;
+  }
+  .hero-sub {
+    font-size: 17px;
+    color: var(--ink2);
+    line-height: 1.7;
+    max-width: 620px;
+    margin-bottom: 2rem;
+  }
+  .hero-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .stat {
+    background: white;
+    padding: 1.25rem 1.5rem;
+  }
+  .stat-val { font-size: 24px; font-weight: 500; color: var(--ink); margin-bottom: 2px; }
+  .stat-label { font-size: 11px; color: var(--ink3); }
+  .stat-delta { font-size: 11px; color: var(--teal); margin-top: 2px; }
+
+  /* ── SECTIONS ── */
+  .section { margin-bottom: 3.5rem; }
+  .section-header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    margin-bottom: 1.5rem;
+    padding-bottom: .75rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-num {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--ink4);
+    letter-spacing: .08em;
+    min-width: 24px;
+  }
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+
+  /* ── CARDS ── */
+  .card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.5rem;
+    margin-bottom: 12px;
+  }
+  .card-title { font-size: 15px; font-weight: 500; color: var(--ink); margin-bottom: .5rem; }
+  .card p { font-size: 14px; color: var(--ink2); line-height: 1.75; }
+  .card p + p { margin-top: .75rem; }
+
+  .card-amber { background: var(--amber-bg); border-color: #f0d5a0; }
+  .card-teal  { background: var(--teal-bg);  border-color: #a8dccb; }
+  .card-blue  { background: var(--blue-bg);  border-color: #b3ccf0; }
+  .card-dark  { background: var(--ink); color: white; border-color: var(--ink); }
+  .card-dark .card-title { color: white; }
+  .card-dark p { color: rgba(255,255,255,.7); }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  @media(max-width:600px) { .grid2,.grid3,.grid4 { grid-template-columns: 1fr; } }
+
+  /* ── PULL QUOTE ── */
+  .pull {
+    border-left: 3px solid var(--amber);
+    padding: .75rem 1.25rem;
+    margin: 1.5rem 0;
+    font-size: 15px;
+    font-style: italic;
+    color: var(--ink2);
+    line-height: 1.7;
+    background: var(--amber-bg);
+    border-radius: 0 8px 8px 0;
+  }
+  .pull cite {
+    display: block;
+    font-size: 12px;
+    font-style: normal;
+    color: var(--ink3);
+    margin-top: .5rem;
+  }
+
+  /* ── TAGS ── */
+  .tag {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 3px 10px;
+    border-radius: 20px;
+    margin: 2px 3px 2px 0;
+  }
+  .tag-gov { background: #fdecd0; color: #7a4a0a; }
+  .tag-com { background: var(--teal-bg); color: var(--teal); }
+  .tag-ai  { background: var(--blue-bg); color: var(--blue); }
+  .tag-inf { background: var(--bg3); color: var(--ink2); }
+
+  /* ── PRODUCT CARDS ── */
+  .product-card {
+    background: white;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.25rem;
+    position: relative;
+  }
+  .product-year {
+    position: absolute; top: 1rem; right: 1rem;
+    font-size: 10px; color: var(--ink4);
+    font-weight: 500; letter-spacing: .06em;
+  }
+  .product-name { font-size: 17px; font-weight: 500; margin-bottom: .3rem; }
+  .product-tagline { font-size: 12px; color: var(--ink3); margin-bottom: .75rem; }
+  .product-desc { font-size: 13px; color: var(--ink2); line-height: 1.7; }
+
+  /* ── FOUNDRY STACK ── */
+  .stack { display: flex; flex-direction: column; gap: 4px; margin: 1rem 0; }
+  .layer {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: .85rem 1rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .layer:hover { filter: brightness(.97); }
+  .layer-n { font-size: 11px; font-weight: 500; min-width: 20px; opacity: .6; margin-top: 2px; }
+  .layer-content { flex: 1; }
+  .layer-title { font-size: 13px; font-weight: 500; margin-bottom: 2px; }
+  .layer-sub { font-size: 11px; opacity: .75; }
+
+  /* ── COMPARISON ── */
+  .vs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 1rem 0; }
+  .vs-side { border-radius: 8px; padding: 1rem 1.25rem; }
+  .vs-bad { background: var(--red-bg); }
+  .vs-good { background: var(--teal-bg); }
+  .vs-title { font-size: 12px; font-weight: 500; margin-bottom: .5rem; }
+  .vs-bad .vs-title { color: var(--red); }
+  .vs-good .vs-title { color: var(--teal); }
+  .vs-item { font-size: 12px; padding: 3px 0; line-height: 1.6; }
+  .vs-bad .vs-item { color: #7a2020; }
+  .vs-good .vs-item { color: var(--teal); }
+
+  /* ── TIMELINE ── */
+  .timeline { padding-left: 1.5rem; position: relative; margin: 1rem 0; }
+  .timeline::before {
+    content: ''; position: absolute;
+    left: 4px; top: 8px; bottom: 8px;
+    width: 1px; background: var(--border);
+  }
+  .tl { position: relative; padding-bottom: 1.25rem; }
+  .tl:last-child { padding-bottom: 0; }
+  .tl::before {
+    content: ''; position: absolute;
+    left: -1.5rem; top: 5px;
+    width: 9px; height: 9px;
+    border-radius: 50%;
+    background: white; border: 1.5px solid var(--border);
+  }
+  .tl.now::before { background: var(--teal); border-color: var(--teal); }
+  .tl-year { font-size: 11px; font-weight: 500; color: var(--ink3); margin-bottom: 2px; }
+  .tl-text { font-size: 13px; color: var(--ink2); line-height: 1.6; }
+
+  /* ── FLYWHEEL ── */
+  .flywheel {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 8px; margin: 1rem 0;
+  }
+  .fw { border-radius: 8px; padding: 1rem; display: flex; gap: 10px; }
+  .fw-n { font-size: 20px; font-weight: 500; flex-shrink: 0; line-height: 1; }
+  .fw-title { font-size: 13px; font-weight: 500; margin-bottom: 3px; }
+  .fw-body { font-size: 12px; line-height: 1.65; }
+
+  /* ── BARS ── */
+  .bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .bar-label { font-size: 12px; color: var(--ink2); min-width: 150px; }
+  .bar-track { flex: 1; height: 7px; background: var(--bg2); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; transition: width .6s ease; }
+  .bar-val { font-size: 12px; font-weight: 500; min-width: 40px; text-align: right; color: var(--ink); }
+
+  /* ── ONTOLOGY ── */
+  .ont-model {
+    background: var(--bg2);
+    border-radius: 10px;
+    padding: 1.5rem;
+    margin: 1rem 0;
+  }
+  .ont-row { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-bottom: 6px; }
+  .ont-tag {
+    font-size: 12px; padding: 5px 14px;
+    border-radius: 6px; background: white;
+    border: 1px solid var(--border);
+    color: var(--ink2); cursor: pointer;
+    transition: all .15s;
+  }
+  .ont-tag:hover { border-color: var(--teal); color: var(--teal); background: var(--teal-bg); }
+  .ont-connector { text-align: center; color: var(--ink4); font-size: 18px; line-height: 1; margin: 4px 0; }
+  .ont-label { font-size: 10px; font-weight: 500; text-align: center; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 6px; }
+
+  /* ── BOOTCAMP ── */
+  .bootcamp-flow { display: flex; align-items: stretch; gap: 0; margin: 1rem 0; overflow-x: auto; }
+  .bc-step { flex: 1; min-width: 100px; padding: .85rem .75rem; text-align: center; position: relative; }
+  .bc-step::after {
+    content: '→';
+    position: absolute; right: -8px; top: 50%;
+    transform: translateY(-50%);
+    color: var(--ink4); font-size: 14px;
+    z-index: 1;
+  }
+  .bc-step:last-child::after { display: none; }
+  .bc-icon { font-size: 22px; margin-bottom: 5px; }
+  .bc-title { font-size: 11px; font-weight: 500; color: var(--ink); margin-bottom: 3px; }
+  .bc-body { font-size: 10px; color: var(--ink3); line-height: 1.5; }
+
+  /* ── CHINA SECTION ── */
+  .china-compare { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 1rem 0; }
+  @media(max-width:600px) { .china-compare { grid-template-columns: 1fr; } .flywheel { grid-template-columns: 1fr; } .vs { grid-template-columns: 1fr; } .grid2 { grid-template-columns: 1fr; } }
+
+  /* ── FOOTER ── */
+  .footer {
+    border-top: 1px solid var(--border);
+    padding: 2rem 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 1rem;
+    margin-top: 2rem;
+  }
+  .footer-note { font-size: 11px; color: var(--ink4); }
+
+  /* ── LANG SWITCH ── */
+  .zh { display: block; }
+  .en { display: none; }
+  body.en-mode .zh { display: none; }
+  body.en-mode .en { display: block; }
+  span.zh, span.en { display: inline; }
+  body.en-mode span.zh { display: none; }
+  body.en-mode span.en { display: inline; }
+
+  /* ── MISC ── */
+  strong { font-weight: 500; }
+  hr { border: none; border-top: 1px solid var(--border); margin: 1.5rem 0; }
+  .highlight { background: var(--amber-bg); padding: 1rem 1.25rem; border-radius: 8px; font-size: 14px; color: var(--ink2); margin: 1rem 0; }
+  .highlight strong { color: var(--ink); }
+  .mono { font-family: monospace; font-size: 12px; background: var(--bg3); padding: 1px 6px; border-radius: 4px; }
+
+  /* scroll animation */
+  .fade-in { opacity: 0; transform: translateY(12px); transition: opacity .5s, transform .5s; }
+  .fade-in.visible { opacity: 1; transform: none; }
+</style>
+</head>
+<body>
+
+<!-- ── STICKY BAR ── -->
+<div class="lang-bar">
+  <span class="lang-bar-title">
+    <span class="zh">Palantir 深度解读</span>
+    <span class="en">Palantir — Deep Dive</span>
+  </span>
+  <div class="lang-toggle">
+    <button class="lang-btn active" id="btn-zh" onclick="setLang('zh')">中文</button>
+    <button class="lang-btn" id="btn-en" onclick="setLang('en')">EN</button>
+  </div>
+</div>
+
+<!-- ── NAV ── -->
+<nav class="nav">
+  <a href="#overview"><span class="zh">公司概况</span><span class="en">Overview</span></a>
+  <a href="#products"><span class="zh">核心产品</span><span class="en">Products</span></a>
+  <a href="#ontology"><span class="zh">Ontology</span><span class="en">Ontology</span></a>
+  <a href="#model"><span class="zh">商业模式</span><span class="en">Business Model</span></a>
+  <a href="#bootcamp">Bootcamp</a>
+  <a href="#china"><span class="zh">中国视角</span><span class="en">China View</span></a>
+  <a href="#numbers"><span class="zh">关键数据</span><span class="en">Key Numbers</span></a>
+</nav>
+
+<div class="page">
+
+<!-- ══════════════════════════════════════════
+     HERO
+══════════════════════════════════════════ -->
+<div class="hero fade-in">
+  <div class="hero-eyebrow">
+    <span class="zh">企业深度解读 · 2025年报 + 内部文件</span>
+    <span class="en">Company Deep Dive · FY2025 10-K + Internal Documents</span>
+  </div>
+  <h1 class="hero-title">Palantir Technologies</h1>
+  <p class="hero-sub zh">从反恐情报到企业AI操作系统——二十年，一家用数据重新定义组织决策能力的公司。</p>
+  <p class="hero-sub en">From counterterrorism intelligence to enterprise AI — twenty years of building software that makes organizations smarter at the moment of decision.</p>
+
+  <div class="hero-stats">
+    <div class="stat">
+      <div class="stat-val">$4.48B</div>
+      <div class="stat-label"><span class="zh">2025年营收</span><span class="en">FY2025 Revenue</span></div>
+      <div class="stat-delta">▲ +56% YoY</div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">$299B</div>
+      <div class="stat-label"><span class="zh">市值（2025年6月）</span><span class="en">Market Cap (Jun 2025)</span></div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">82%</div>
+      <div class="stat-label"><span class="zh">毛利率</span><span class="en">Gross Margin</span></div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">50%</div>
+      <div class="stat-label"><span class="zh">调整后运营利润率</span><span class="en">Adj. Operating Margin</span></div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">954</div>
+      <div class="stat-label"><span class="zh">客户数（+34% YoY）</span><span class="en">Customers (+34% YoY)</span></div>
+    </div>
+    <div class="stat">
+      <div class="stat-val">$11.2B</div>
+      <div class="stat-label"><span class="zh">合同剩余总价值</span><span class="en">Total Remaining Deal Value</span></div>
+      <div class="stat-delta">▲ +105% YoY</div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     1. OVERVIEW
+══════════════════════════════════════════ -->
+<div class="section fade-in" id="overview">
+  <div class="section-header">
+    <span class="section-num">01</span>
+    <h2 class="section-title"><span class="zh">公司概况</span><span class="en">Company Overview</span></h2>
+  </div>
+
+  <div class="pull zh">
+    "人类大脑是识别规律最有效的工具，计算机是管理海量数据最有效的机器。Palantir存在于两者的交汇处。"
+    <cite>— Palantir 创立理念，2003年</cite>
+  </div>
+  <div class="pull en">
+    "The human mind is the most effective tool for identifying patterns in information; the computer is the most effective tool for managing large amounts of data. Palantir exists at the intersection of the two."
+    <cite>— Palantir founding philosophy, 2003</cite>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title"><span class="zh">基本信息</span><span class="en">Basic Facts</span></div>
+      <p>
+        <strong><span class="zh">成立</span><span class="en">Founded</span>:</strong> 2003<br>
+        <strong><span class="zh">创始人</span><span class="en">Founders</span>:</strong> Peter Thiel, Alex Karp, Joe Lonsdale, Stephen Cohen, Nathan Gettings<br>
+        <strong>CEO:</strong> Alex Karp<br>
+        <strong><span class="zh">总部</span><span class="en">HQ</span>:</strong> Aventura, Florida<br>
+        <strong><span class="zh">上市</span><span class="en">Listed</span>:</strong> NASDAQ: PLTR (2020年直接上市)<br>
+        <strong><span class="zh">命名来源</span><span class="en">Name origin</span>:</strong> <span class="zh">托尔金《魔戒》中能看穿时间与空间的"真知晶球"</span><span class="en">Tolkien's "palantíri" — seeing-stones that reveal truth across time and space</span>
+      </p>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="zh">一句话定位</span><span class="en">What they do</span></div>
+      <p class="zh">Palantir卖的不是数据库，不是BI工具，也不是AI模型。他们卖的是让一个大型组织（政府或企业）把分散在10个系统里的数据整合起来，并让每一个员工都能用AI辅助做出更好决策的<strong>能力</strong>。</p>
+      <p class="en">Palantir doesn't sell a database, a BI tool, or an AI model. They sell the <strong>capability</strong> for a large organization — government or enterprise — to connect data scattered across ten different systems, and enable every employee to make better decisions with AI assistance.</p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:4px;">
+    <div class="card-title"><span class="zh">发展历程</span><span class="en">Timeline</span></div>
+    <div class="timeline" style="margin-top:.75rem;">
+      <div class="tl">
+        <div class="tl-year">2003</div>
+        <div class="tl-text zh">Peter Thiel出资创立，CIA旗下风投In-Q-Tel早期投资。使命：帮助情报社区在海量数据中发现恐怖主义网络。</div>
+        <div class="tl-text en">Peter Thiel funds the company; CIA venture arm In-Q-Tel invests early. Mission: help the intelligence community find terrorist networks in oceans of data.</div>
+      </div>
+      <div class="tl">
+        <div class="tl-year">2004–2011</div>
+        <div class="tl-text zh">深度参与美军反恐行动，协助追踪本·拉登网络。Gotham平台确立情报社区核心地位。</div>
+        <div class="tl-text en">Deep involvement in US counterterrorism; reportedly assisted in tracking Bin Laden's network. Gotham platform becomes central to the intelligence community.</div>
+      </div>
+      <div class="tl">
+        <div class="tl-year">2012–2016</div>
+        <div class="tl-text zh">向商业企业扩张，Foundry雏形出现。与摩根大通、英国NHS等开始合作。</div>
+        <div class="tl-text en">Expands into commercial enterprises. Foundry takes shape. Partnerships begin with JPMorgan, the UK's NHS, and others.</div>
+      </div>
+      <div class="tl">
+        <div class="tl-year">2015–2019</div>
+        <div class="tl-text zh">与Airbus战略合作，共建航空数据平台Skywise，A350交付速度提升33%。</div>
+        <div class="tl-text en">Strategic partnership with Airbus; co-builds Skywise aviation data platform. A350 delivery speed improves 33%.</div>
+      </div>
+      <div class="tl">
+        <div class="tl-year">2020–2022</div>
+        <div class="tl-text zh">纽交所直接上市（DPO）。参与新冠疫情数据追踪。Apollo平台商业化。参与乌克兰战场态势感知。</div>
+        <div class="tl-text en">Direct listing on NYSE. Supports COVID-19 data tracking for NHS and FEMA. Apollo platform commercialized. Involved in Ukraine battlefield awareness.</div>
+      </div>
+      <div class="tl now">
+        <div class="tl-year">2023–2025</div>
+        <div class="tl-text zh">推出AIP（AI平台），Bootcamp模式引爆商业客户增长。营收突破$4.48B，市值$299B，跻身S&P 500。</div>
+        <div class="tl-text en">Launches AIP (AI Platform). Bootcamp model accelerates commercial growth. Revenue reaches $4.48B, market cap $299B, joins S&P 500.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     2. PRODUCTS
+══════════════════════════════════════════ -->
+<div class="section fade-in" id="products">
+  <div class="section-header">
+    <span class="section-num">02</span>
+    <h2 class="section-title"><span class="zh">四大核心产品</span><span class="en">Four Core Products</span></h2>
+  </div>
+
+  <div class="grid2">
+    <div class="product-card">
+      <div class="product-year">2003 →</div>
+      <div class="product-name" style="color:#7a4a0a;">Gotham</div>
+      <div class="product-tagline"><span class="zh">情报与防务平台</span><span class="en">Intelligence & Defense Platform</span></div>
+      <div class="tag tag-gov"><span class="zh">政府/国防</span><span class="en">Gov / Defense</span></div>
+      <hr>
+      <div class="product-desc zh">专为情报分析师设计。将来自多个情报系统的非结构化文件、通信记录、地理位置、生物特征等整合为统一视图，支持链路分析（Link Analysis）、地理空间分析、持续监控搜索。服务CIA、NSA、美国陆军、盟国情报机构，持有美军最高IL5安全认证。</div>
+      <div class="product-desc en">Built for intelligence analysts. Integrates unstructured documents, communications, locations, and biometrics from multiple systems into a unified view. Supports link analysis, geospatial analysis, and persistent monitoring. Serves the CIA, NSA, US Army, and allied intelligence agencies. Holds the US military's highest IL5 security certification.</div>
+    </div>
+
+    <div class="product-card">
+      <div class="product-year">2012 →</div>
+      <div class="product-name" style="color:var(--teal);">Foundry</div>
+      <div class="product-tagline"><span class="zh">企业数据操作系统</span><span class="en">Enterprise Data Operating System</span></div>
+      <div class="tag tag-com"><span class="zh">商业/企业</span><span class="en">Commercial / Enterprise</span></div>
+      <hr>
+      <div class="product-desc zh">Foundry不是数据仓库，而是企业的"操作系统"。六层架构从数据接入（200+连接器）到AI模型集成，再到Ontology语义层，最终到运营应用和决策闭环。Airbus、全球各大银行、医疗机构、能源公司都在用。</div>
+      <div class="product-desc en">Foundry isn't a data warehouse — it's an enterprise "operating system." Its six-layer architecture spans data ingestion (200+ connectors), AI model integration, a semantic Ontology layer, operational applications, and a decision feedback loop. Used by Airbus, global banks, healthcare systems, and energy companies.</div>
+    </div>
+
+    <div class="product-card">
+      <div class="product-year">2021 →</div>
+      <div class="product-name" style="color:var(--ink2);">Apollo</div>
+      <div class="product-tagline"><span class="zh">持续交付平台</span><span class="en">Continuous Delivery Platform</span></div>
+      <div class="tag tag-inf"><span class="zh">基础设施</span><span class="en">Infrastructure</span></div>
+      <hr>
+      <div class="product-desc zh">云无关的统一控制平面，负责将Palantir所有产品的更新、安全补丁、配置变更推送到任何环境——云端、私有机房、战场边缘节点、完全断网的Air-Gap系统。让Palantir实现"零停机持续更新"承诺。</div>
+      <div class="product-desc en">A cloud-agnostic unified control plane that delivers updates, security patches, and configuration changes for all Palantir products to any environment — cloud, private data centers, battlefield edge nodes, or fully air-gapped systems. Enables Palantir's promise of zero-downtime continuous updates.</div>
+    </div>
+
+    <div class="product-card" style="border-color:#b3ccf0;">
+      <div class="product-year">2023 →</div>
+      <div class="product-name" style="color:var(--blue);">AIP</div>
+      <div class="product-tagline"><span class="zh">企业AI平台</span><span class="en">Artificial Intelligence Platform</span></div>
+      <div class="tag tag-ai">AI · LLM</div>
+      <hr>
+      <div class="product-desc zh">将GPT、Claude等大语言模型与企业私有数据和运营流程安全连接的中间层。解决三个核心问题：数据安全（私有数据不离开安全边界）、决策可信（基于真实Ontology数据，无幻觉）、操作合规（所有AI行为有审计记录）。</div>
+      <div class="product-desc en">A middleware layer that securely connects LLMs (GPT, Claude, etc.) with enterprise private data and operational workflows. Solves three problems: data security (private data stays inside the security boundary), decision reliability (grounded in real Ontology data, no hallucinations), and compliance (all AI actions audited).</div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     3. ONTOLOGY
+══════════════════════════════════════════ -->
+<div class="section fade-in" id="ontology">
+  <div class="section-header">
+    <span class="section-num">03</span>
+    <h2 class="section-title">Ontology — <span class="zh">平台的灵魂</span><span class="en">The Soul of the Platform</span></h2>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="zh">最直接的解释</span><span class="en">The simplest explanation</span></div>
+    <p class="zh">如果一家工厂有10个数据系统——SAP、IoT传感器、物流系统、CRM、Excel……Ontology就是把这10个系统里所有"重要的事物"统一放进一个<strong>活的语义模型</strong>里：工厂是什么、零件是什么、它们之间是什么关系、可以对它们做什么操作。</p>
+    <p class="en">If a factory has 10 data systems — SAP, IoT sensors, logistics, CRM, spreadsheets — the Ontology puts every important "thing" from all 10 systems into one <strong>living semantic model</strong>: what a factory is, what a part is, how they relate to each other, and what operations can be performed on them.</p>
+    <p class="zh" style="margin-top:.75rem;">用软件开发者熟悉的语言来说：Ontology ≈ <span class="mono">GraphQL Schema + ORM + Event Bus + RBAC + Git</span>，但描述的是你的<strong>业务</strong>，不是你的代码。</p>
+    <p class="en" style="margin-top:.75rem;">In developer terms: Ontology ≈ <span class="mono">GraphQL Schema + ORM + Event Bus + RBAC + Git</span> — but for your <strong>business</strong>, not your codebase.</p>
+  </div>
+
+  <div class="ont-model">
+    <div class="ont-label" style="color:var(--teal);">Objects — <span class="zh">业务实体</span><span class="en">Business Entities</span></div>
+    <div class="ont-row">
+      <span class="ont-tag"><span class="zh">工厂 Plant</span><span class="en">Plant</span></span>
+      <span class="ont-tag"><span class="zh">零件 Part</span><span class="en">Part</span></span>
+      <span class="ont-tag"><span class="zh">供应商 Supplier</span><span class="en">Supplier</span></span>
+      <span class="ont-tag"><span class="zh">卡车 Truck</span><span class="en">Truck</span></span>
+      <span class="ont-tag"><span class="zh">装配线 Assembly Line</span><span class="en">Assembly Line</span></span>
+      <span class="ont-tag"><span class="zh">订单 Order</span><span class="en">Order</span></span>
+    </div>
+    <div class="ont-connector">⇕</div>
+    <div class="ont-label" style="color:var(--blue);">Relations — <span class="zh">关联关系</span><span class="en">Connections</span></div>
+    <div class="ont-row">
+      <span class="ont-tag" style="background:var(--blue-bg);border-color:#b3ccf0;color:var(--blue)"><span class="zh">供货 supplies</span><span class="en">supplies</span></span>
+      <span class="ont-tag" style="background:var(--blue-bg);border-color:#b3ccf0;color:var(--blue)"><span class="zh">制造 manufactures</span><span class="en">manufactures</span></span>
+      <span class="ont-tag" style="background:var(--blue-bg);border-color:#b3ccf0;color:var(--blue)"><span class="zh">交付 delivers</span><span class="en">delivers</span></span>
+    </div>
+    <div class="ont-connector">⇕</div>
+    <div class="ont-label" style="color:var(--amber);">Actions — <span class="zh">可执行操作</span><span class="en">Executable Operations</span></div>
+    <div class="ont-row">
+      <span class="ont-tag" style="background:var(--amber-bg);border-color:#f0d5a0;color:var(--amber)"><span class="zh">重新调度维护</span><span class="en">reschedule maintenance</span></span>
+      <span class="ont-tag" style="background:var(--amber-bg);border-color:#f0d5a0;color:var(--amber)"><span class="zh">触发告警</span><span class="en">trigger alert</span></span>
+      <span class="ont-tag" style="background:var(--amber-bg);border-color:#f0d5a0;color:var(--amber)"><span class="zh">写回ERP</span><span class="en">write back to ERP</span></span>
+      <span class="ont-tag" style="background:var(--amber-bg);border-color:#f0d5a0;color:var(--amber)"><span class="zh">创建模拟场景</span><span class="en">create scenario</span></span>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:8px;">
+    <div class="card card-teal">
+      <div class="card-title" style="color:var(--teal)"><span class="zh">为什么Actions是关键</span><span class="en">Why Actions matter most</span></div>
+      <p class="zh">传统BI系统只能"读"——展示图表，用户自己决策，决策消失。Palantir的Actions让决策"写回"到真实系统：一个批准操作会同步更新SAP工单、发送通知、记录审计日志。Foundry从"报表工具"变成"运营系统"。</p>
+      <p class="en">Traditional BI only reads — it shows charts, the user decides, the decision disappears. Palantir's Actions write decisions back to real systems: one approval updates an SAP work order, sends notifications, and records an audit trail. Foundry becomes an operational system, not just a reporting tool.</p>
+    </div>
+    <div class="card card-amber">
+      <div class="card-title" style="color:var(--amber)">Scenarios — <span class="zh">像Git一样分支</span><span class="en">Branch like Git</span></div>
+      <p class="zh">Scenario是Ontology状态的一个"分支"。你可以问："如果我把这批货从工厂A调到工厂B，整个供应链会怎样变化？"——在全真实数据上跑仿真，不影响生产环境。确认后再"合并"回主线。</p>
+      <p class="en">A Scenario is a "branch" of the Ontology state. You can ask: "If I reroute this shipment from Plant A to Plant B, how does the entire supply chain change?" — run the simulation on real data without touching production. Then "merge" when confirmed.</p>
+    </div>
+  </div>
+
+  <div class="highlight">
+    <strong><span class="zh">为什么Ontology是护城河？</span><span class="en">Why is the Ontology a moat?</span></strong>
+    <span class="zh"> Palantir工程师和客户团队用几年时间，把一个组织所有的业务逻辑、数据规则、权限结构写进了这个模型。这是专属于这家客户的资产，但它运行在Palantir的平台上。你换供应商，就要从头重建这一切——而重建成本远大于续约成本。</span>
+    <span class="en"> Palantir engineers and the client's own team spend years encoding all of an organization's business logic, data rules, and permission structures into this model. It's an asset that belongs to the client — but runs on Palantir's platform. Switching vendors means rebuilding everything from scratch, and that rebuilding cost vastly exceeds the cost of renewal.</span>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     4. BUSINESS MODEL
+══════════════════════════════════════════ -->
+<div class="section fade-in" id="model">
+  <div class="section-header">
+    <span class="section-num">04</span>
+    <h2 class="section-title"><span class="zh">商业模式</span><span class="en">Business Model</span></h2>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="zh">他们卖三样东西，打包在一起</span><span class="en">They sell three things, bundled together</span></div>
+    <div class="grid3" style="margin-top:.75rem;">
+      <div style="background:var(--blue-bg);border-radius:8px;padding:1rem;text-align:center;">
+        <div style="font-size:24px;margin-bottom:8px;">①</div>
+        <div style="font-size:13px;font-weight:500;color:var(--blue);margin-bottom:4px;"><span class="zh">软件平台</span><span class="en">Software Platform</span></div>
+        <div style="font-size:12px;color:var(--ink3);">Foundry / AIP / Gotham / Apollo</div>
+      </div>
+      <div style="background:var(--teal-bg);border-radius:8px;padding:1rem;text-align:center;">
+        <div style="font-size:24px;margin-bottom:8px;">②</div>
+        <div style="font-size:13px;font-weight:500;color:var(--teal);margin-bottom:4px;"><span class="zh">驻场工程师</span><span class="en">Embedded Engineers</span></div>
+        <div style="font-size:12px;color:var(--ink3);"><span class="zh">Forward-Deployed Engineers，像顾问一样驻场，但留下的是软件</span><span class="en">Forward-Deployed Engineers — embedded like consultants, but leaving behind running software</span></div>
+      </div>
+      <div style="background:var(--amber-bg);border-radius:8px;padding:1rem;text-align:center;">
+        <div style="font-size:24px;margin-bottom:8px;">③</div>
+        <div style="font-size:13px;font-weight:500;color:var(--amber);margin-bottom:4px;">Ontology <span class="zh">（最贵的）</span><span class="en">(the real product)</span></div>
+        <div style="font-size:12px;color:var(--ink3);"><span class="zh">专为这家企业建的数字大脑，无法复制，无法迁移</span><span class="en">A custom-built digital brain for this specific organization — irreplicable, immovable</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:4px;">
+    <div class="card-title"><span class="zh">Land → Expand → Lock 飞轮</span><span class="en">Land → Expand → Lock Flywheel</span></div>
+    <div class="flywheel" style="margin-top:.75rem;">
+      <div class="fw" style="background:var(--blue-bg);">
+        <div class="fw-n" style="color:var(--blue);">①</div>
+        <div>
+          <div class="fw-title" style="color:var(--blue);">Land <span class="zh">（进入）</span><span class="en">(Enter)</span></div>
+          <div class="fw-body" style="color:var(--ink2);"><span class="zh">Bootcamp：拿你真实数据做2-5天Demo，看到效果再签合同。第一个合同通常$3M-$10M/年，1-2个用例。</span><span class="en">Bootcamp: 2-5 day demo on your real data. See results before signing. First contract typically $3M–$10M/year, 1-2 use cases.</span></div>
+        </div>
+      </div>
+      <div class="fw" style="background:var(--teal-bg);">
+        <div class="fw-n" style="color:var(--teal);">②</div>
+        <div>
+          <div class="fw-title" style="color:var(--teal);">Expand <span class="zh">（扩张）</span><span class="en">(Grow)</span></div>
+          <div class="fw-body" style="color:var(--ink2);"><span class="zh">用例从1→10→50。每个新用例在既有Ontology上叠加，边际成本越来越低。合同金额越来越大。</span><span class="en">Use cases go from 1→10→50. Each new use case builds on the existing Ontology, lowering marginal cost while growing contract value.</span></div>
+        </div>
+      </div>
+      <div class="fw" style="background:var(--amber-bg);">
+        <div class="fw-n" style="color:var(--amber);">③</div>
+        <div>
+          <div class="fw-title" style="color:var(--amber);">Lock <span class="zh">（锁定）</span><span class="en">(Retain)</span></div>
+          <div class="fw-body" style="color:var(--ink2);"><span class="zh">3-5年后，合同金额$50M-$100M+/年。续约率接近100%——因为切换成本 = 重建整个公司的数字神经系统。</span><span class="en">3-5 years in: contracts reach $50M-$100M+/year. Renewal rates near 100% — because switching = rebuilding the entire company's digital nervous system.</span></div>
+        </div>
+      </div>
+      <div class="fw" style="background:var(--bg2);">
+        <div class="fw-n" style="color:var(--ink3);">④</div>
+        <div>
+          <div class="fw-title" style="color:var(--ink);">Margin Up</div>
+          <div class="fw-body" style="color:var(--ink2);"><span class="zh">老客户无需再派那么多工程师，利润率持续提升。调整后运营利润率39%→50%，还在上升。</span><span class="en">Mature clients need fewer embedded engineers. Adjusted operating margin goes from 39% to 50% and keeps climbing.</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:4px;">
+    <div class="card-title"><span class="zh">类比三家公司</span><span class="en">The three-company analogy</span></div>
+    <div class="pull" style="margin-top:.75rem;">
+      <span class="zh">Palantir = 麦肯锡的"懂业务"方式 × SAP的"软件资产"模式 × AWS的"平台规模效应"。<br>他们派工程师进驻客户（像麦肯锡），但留下的不是PPT而是运行的软件（像SAP），软件建立在一个越用越强大的统一平台上（像AWS）。</span>
+      <span class="en">Palantir = McKinsey's "understand the business" approach × SAP's "software asset" model × AWS's "platform scale effects."<br>They embed engineers at the client (like McKinsey), but leave behind running software, not slide decks (like SAP), built on a platform that compounds in value over time (like AWS).</span>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:4px;">
+    <div class="card-title"><span class="zh">Top 20客户数据（2025年）</span><span class="en">Top 20 customers (2025)</span></div>
+    <div style="margin-top:.75rem;">
+      <div class="bar-row">
+        <div class="bar-label"><span class="zh">Top 20平均年收入 2025</span><span class="en">Top 20 avg revenue 2025</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:94%;background:var(--teal);"></div></div>
+        <div class="bar-val">$93.9M</div>
+      </div>
+      <div class="bar-row">
+        <div class="bar-label"><span class="zh">Top 20平均年收入 2024</span><span class="en">Top 20 avg revenue 2024</span></div>
+        <div class="bar-track"><div class="bar-fill" style="width:65%;background:#9FE1CB;"></div></div>
+        <div class="bar-val">$64.6M</div>
+      </div>
+    </div>
+    <p style="font-size:12px;color:var(--ink3);margin-top:.75rem;"><span class="zh">同一批老客户，每年多付45%——这是Expand飞轮正在运转的直接证据。</span><span class="en">The same group of existing customers, paying 45% more year over year — direct evidence that the Expand flywheel is working.</span></p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     5. BOOTCAMP
+══════════════════════════════════════════ -->
+<div class="section fade-in" id="bootcamp">
+  <div class="section-header">
+    <span class="section-num">05</span>
+    <h2 class="section-title">Bootcamp — <span class="zh">新型销售引擎</span><span class="en">The New Sales Engine</span></h2>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="zh">一句话解释</span><span class="en">One-line explanation</span></div>
+    <p class="zh">Bootcamp就是<strong>"带你的真实数据来，我们一起做两到五天，你自己看效果"</strong>。在你签合同之前，先让你看到AI跑在你自己数据上的结果。</p>
+    <p class="en">Bootcamp is: <strong>"Bring your real data; we build together for 2–5 days; you see the results yourself."</strong> Before you sign anything, you see AI running on your own data.</p>
+  </div>
+
+  <div class="card" style="margin-top:4px;">
+    <div class="card-title"><span class="zh">传统企业软件销售 vs Bootcamp</span><span class="en">Traditional enterprise sales vs Bootcamp</span></div>
+    <div class="vs" style="margin-top:.75rem;">
+      <div class="vs-side vs-bad">
+        <div class="vs-title"><span class="zh">传统方式</span><span class="en">Traditional approach</span></div>
+        <div class="vs-item"><span class="zh">① 通用Demo演示（3个月评估）</span><span class="en">① Generic demo (3 months evaluation)</span></div>
+        <div class="vs-item"><span class="zh">② PoC概念验证（6个月）</span><span class="en">② Proof of concept (6 months)</span></div>
+        <div class="vs-item"><span class="zh">③ 招标合同谈判（6个月）</span><span class="en">③ Procurement and contract (6 months)</span></div>
+        <div class="vs-item"><span class="zh">④ 实施上线（6个月）</span><span class="en">④ Implementation (6 months)</span></div>
+        <div class="vs-item" style="font-weight:500;margin-top:.5rem;"><span class="zh">⏱ 18-24个月后才看到价值</span><span class="en">⏱ 18–24 months before seeing value</span></div>
+      </div>
+      <div class="vs-side vs-good">
+        <div class="vs-title"><span class="zh">Bootcamp方式</span><span class="en">Bootcamp approach</span></div>
+        <div class="vs-item"><span class="zh">① 客户带真实数据参加工作坊</span><span class="en">① Client brings real data to workshop</span></div>
+        <div class="vs-item"><span class="zh">② Palantir工程师现场构建AI原型</span><span class="en">② Palantir engineers build AI prototype on-site</span></div>
+        <div class="vs-item"><span class="zh">③ 第3天看到AI基于自己数据运行</span><span class="en">③ Day 3: client sees AI running on their data</span></div>
+        <div class="vs-item"><span class="zh">④ 数周内决定是否签合同</span><span class="en">④ Contract decision within weeks</span></div>
+        <div class="vs-item" style="font-weight:500;margin-top:.5rem;"><span class="zh">⏱ 2-5天看到价值，6-8周签合同</span><span class="en">⏱ Value in 2–5 days, contract in 6–8 weeks</span></div>
+      </div>
+    </div>
+    <p style="font-size:12px;color:var(--ink3);margin-top:.75rem;"><span class="zh">效果：2025年商业客户从511家增至700+家。Bootcamp是最主要的驱动力。</span><span class="en">Result: Commercial customers grew from 511 to 700+ in 2025. Bootcamp is the primary driver.</span></p>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     6. CHINA
+══════════════════════════════════════════ -->
+<div class="section fade-in" id="china">
+  <div class="section-header">
+    <span class="section-num">06</span>
+    <h2 class="section-title"><span class="zh">为什么中国没有"中国版Palantir"</span><span class="en">Why There Is No "Chinese Palantir"</span></h2>
+  </div>
+
+  <div class="card">
+    <div class="card-title"><span class="zh">中国其实试过——数据中台</span><span class="en">China already tried — the Data Middle Platform</span></div>
+    <p class="zh">2018-2020年，中国科技界流行一个概念：<strong>数据中台</strong>。阿里率先提出，随后全国企业跟风。核心逻辑和Palantir Foundry高度相似：建一个统一数据层，服务多个业务单元，消除数据孤岛。</p>
+    <p class="en">From 2018 to 2020, China's tech industry was swept by a concept called the <strong>Data Middle Platform</strong> (数据中台). Alibaba pioneered it; every major enterprise followed. The core logic was nearly identical to Palantir's Foundry: build a unified data layer serving multiple business units, eliminate data silos.</p>
+    <p class="zh" style="margin-top:.75rem;">结果：<strong>大规模失败</strong>。2022年企业开始悄悄拆除中台。失败原因恰好揭示了Palantir最核心的差异：</p>
+    <p class="en" style="margin-top:.75rem;">The result: <strong>large-scale failure</strong>. By 2022, companies were quietly dismantling their middle platforms. The reasons for failure reveal exactly what makes Palantir work:</p>
+    <div class="vs" style="margin-top:.75rem;">
+      <div class="vs-side vs-bad">
+        <div class="vs-title"><span class="zh">数据中台为什么失败</span><span class="en">Why middle platforms failed</span></div>
+        <div class="vs-item"><span class="zh">✗ 只做了数据整合，没有决策闭环</span><span class="en">✗ Data integration only — no decision loop</span></div>
+        <div class="vs-item"><span class="zh">✗ 没有驻场工程师深度实施</span><span class="en">✗ No embedded engineers for deep implementation</span></div>
+        <div class="vs-item"><span class="zh">✗ 成了IT基础设施，脱离业务决策</span><span class="en">✗ Became IT infrastructure, disconnected from business</span></div>
+        <div class="vs-item"><span class="zh">✗ 数据进去了，但没有Ontology语义层</span><span class="en">✗ Data went in but no semantic Ontology layer came out</span></div>
+      </div>
+      <div class="vs-side vs-good">
+        <div class="vs-title"><span class="zh">Palantir做对的事</span><span class="en">What Palantir does right</span></div>
+        <div class="vs-item"><span class="zh">✓ 数据整合 + 决策写回完整闭环</span><span class="en">✓ Data integration + decision write-back = closed loop</span></div>
+        <div class="vs-item"><span class="zh">✓ FDE工程师驻场数月到数年</span><span class="en">✓ FDE engineers embedded for months to years</span></div>
+        <div class="vs-item"><span class="zh">✓ Ontology使分析直接驱动运营</span><span class="en">✓ Ontology makes analytics drive operations directly</span></div>
+        <div class="vs-item"><span class="zh">✓ 用例越多，Ontology越强，越难离开</span><span class="en">✓ More use cases = stronger Ontology = harder to leave</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:4px;">
+    <div class="card-title"><span class="zh">结构性原因：客户结构根本不同</span><span class="en">The structural reason: fundamentally different customer base</span></div>
+    <div class="china-compare">
+      <div style="background:var(--blue-bg);border-radius:8px;padding:1.25rem;">
+        <div style="font-size:13px;font-weight:500;color:var(--blue);margin-bottom:.75rem;"><span class="zh">Palantir得以存在的前提</span><span class="en">What makes Palantir possible</span></div>
+        <div style="font-size:13px;color:var(--ink2);line-height:1.7;" class="zh">美国政府愿意把最敏感的情报数据交给一家民营科技公司处理，并且为此支付最高的价格。CIA、NSA、美国陆军，这些是Palantir最大的客户，也是整个商业模式的信用背书。</div>
+        <div style="font-size:13px;color:var(--ink2);line-height:1.7;" class="en">The US government is willing to hand its most sensitive intelligence data to a private tech company and pay premium prices for it. The CIA, NSA, and US Army are Palantir's anchor clients — and the credibility that unlocks commercial deals.</div>
+      </div>
+      <div style="background:var(--red-bg);border-radius:8px;padding:1.25rem;">
+        <div style="font-size:13px;font-weight:500;color:var(--red);margin-bottom:.75rem;"><span class="zh">在中国这个前提不成立</span><span class="en">This premise doesn't exist in China</span></div>
+        <div style="font-size:13px;color:#7a2020;line-height:1.7;" class="zh">政府最高价值合同只流向国企/军工/央企体系。民营科技公司不可能获得核心情报系统合同。BAT+华为有数万工程师，自建能力足够强。《数据安全法》进一步强化了数据主权意识。</div>
+        <div style="font-size:13px;color:#7a2020;line-height:1.7;" class="en">High-value government contracts flow only to state-owned enterprises and military research institutes. Private tech companies cannot win core intelligence contracts. BAT and Huawei have tens of thousands of engineers — sufficient to build in-house. Data sovereignty laws reinforce this further.</div>
+      </div>
+    </div>
+    <div class="pull" style="margin-top:1rem;border-color:var(--blue);">
+      <span class="zh">中国没有Palantir，不是因为技术能力不够——而是因为能支撑这种商业模式的"客户结构"在中国不存在。这是政治经济体制的差异，不是技术能力的差异。</span>
+      <span class="en">China hasn't produced a Palantir not because of technical incapacity — but because the customer structure that sustains this business model doesn't exist in China. This is a difference in political economy, not in engineering capability.</span>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:4px;">
+    <div class="card-title"><span class="zh">中国最接近的公司</span><span class="en">The closest Chinese equivalents</span></div>
+    <div class="grid2" style="margin-top:.75rem;">
+      <div style="padding:.85rem;background:var(--bg2);border-radius:8px;">
+        <div style="font-size:13px;font-weight:500;margin-bottom:.3rem;"><span class="zh">第四范式（4Paradigm，港股）</span><span class="en">4Paradigm (HKEX listed)</span></div>
+        <div style="font-size:12px;color:var(--ink3);"><span class="zh">最接近Palantir的中国公司。企业AI平台，有驻场工程师模式，服务银行、零售、政府。但Ontology深度和决策闭环能力仍有差距。</span><span class="en">Closest Chinese analog. Enterprise AI platform with embedded engineer model, serving banks, retail, and government. But the Ontology depth and decision-loop capability lag behind.</span></div>
+      </div>
+      <div style="padding:.85rem;background:var(--bg2);border-radius:8px;">
+        <div style="font-size:13px;font-weight:500;margin-bottom:.3rem;"><span class="zh">星环科技 / 华为行业云</span><span class="en">Transwarp / Huawei Industry Cloud</span></div>
+        <div style="font-size:12px;color:var(--ink3);"><span class="zh">覆盖数据基础设施层（相当于Palantir的第01层），深度垂直某一行业，但不是横向全栈平台。</span><span class="en">Cover the data infrastructure layer (equivalent to Palantir's Layer 01), deep in specific verticals but not a horizontal full-stack platform.</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════
+     7. KEY NUMBERS
+══════════════════════════════════════════ -->
+<div class="section fade-in" id="numbers">
+  <div class="section-header">
+    <span class="section-num">07</span>
+    <h2 class="section-title"><span class="zh">关键数据</span><span class="en">Key Numbers</span></h2>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <div class="card-title"><span class="zh">损益表 · FY2025</span><span class="en">Income Statement · FY2025</span></div>
+      <div style="margin-top:.5rem;">
+        <div class="bar-row"><div class="bar-label"><span class="zh">营收</span><span class="en">Revenue</span></div><div class="bar-track"><div class="bar-fill" style="width:100%;background:var(--teal);"></div></div><div class="bar-val">$4.48B</div></div>
+        <div class="bar-row"><div class="bar-label"><span class="zh">毛利润</span><span class="en">Gross Profit</span></div><div class="bar-track"><div class="bar-fill" style="width:82%;background:#5DCAA5;"></div></div><div class="bar-val">$3.69B</div></div>
+        <div class="bar-row"><div class="bar-label"><span class="zh">调整后运营利润</span><span class="en">Adj. Operating Income</span></div><div class="bar-track"><div class="bar-fill" style="width:50%;background:#9FE1CB;"></div></div><div class="bar-val">$2.25B</div></div>
+        <div class="bar-row"><div class="bar-label"><span class="zh">GAAP运营利润</span><span class="en">GAAP Operating Income</span></div><div class="bar-track"><div class="bar-fill" style="width:32%;background:#D3D1C7;"></div></div><div class="bar-val">$1.41B</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span class="zh">利润率结构</span><span class="en">Margin Structure</span></div>
+      <div style="margin-top:.5rem;">
+        <div class="bar-row"><div class="bar-label"><span class="zh">毛利率</span><span class="en">Gross Margin</span></div><div class="bar-track"><div class="bar-fill" style="width:82%;background:var(--teal);"></div></div><div class="bar-val">82%</div></div>
+        <div class="bar-row"><div class="bar-label"><span class="zh">贡献利润率</span><span class="en">Contribution Margin</span></div><div class="bar-track"><div class="bar-fill" style="width:66%;background:var(--blue);"></div></div><div class="bar-val">66%</div></div>
+        <div class="bar-row"><div class="bar-label"><span class="zh">调整后运营利润率</span><span class="en">Adj. Operating Margin</span></div><div class="bar-track"><div class="bar-fill" style="width:50%;background:var(--amber);"></div></div><div class="bar-val">50%</div></div>
+        <div class="bar-row"><div class="bar-label"><span class="zh">GAAP运营利润率</span><span class="en">GAAP Operating Margin</span></div><div class="bar-track"><div class="bar-fill" style="width:32%;background:#B4B2A9;"></div></div><div class="bar-val">32%</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid3" style="margin-top:8px;">
+    <div class="card" style="text-align:center;padding:1.5rem 1rem;">
+      <div style="font-size:28px;font-weight:500;color:var(--ink);">954</div>
+      <div style="font-size:12px;color:var(--ink3);margin-top:3px;"><span class="zh">客户数 (2025) · +34% YoY</span><span class="en">Customers (2025) · +34% YoY</span></div>
+    </div>
+    <div class="card" style="text-align:center;padding:1.5rem 1rem;">
+      <div style="font-size:28px;font-weight:500;color:var(--teal);">$11.2B</div>
+      <div style="font-size:12px;color:var(--ink3);margin-top:3px;"><span class="zh">合同剩余价值 · +105% YoY</span><span class="en">Remaining Deal Value · +105% YoY</span></div>
+    </div>
+    <div class="card" style="text-align:center;padding:1.5rem 1rem;">
+      <div style="font-size:28px;font-weight:500;color:var(--amber);">$12.3B</div>
+      <div style="font-size:12px;color:var(--ink3);margin-top:3px;"><span class="zh">政府IDIQ合同池</span><span class="en">Government IDIQ contract pipeline</span></div>
+    </div>
+  </div>
+
+  <div class="card card-dark" style="margin-top:8px;">
+    <div class="card-title"><span class="zh">一句话总结</span><span class="en">The one-sentence summary</span></div>
+    <p class="zh" style="margin-top:.5rem;">Palantir是一家把"让组织的决策能力"本身软件化的公司。它真正的产品不是代码，而是深植于客户业务流程中的Ontology——一个越用越懂你、越来越难以离开的数字大脑。</p>
+    <p class="en" style="margin-top:.5rem;">Palantir is a company that has turned an organization's decision-making capability itself into software. Its real product isn't code — it's an Ontology embedded deep in the client's operations: a digital brain that understands you better every year, and becomes harder to leave with every use case added.</p>
+  </div>
+</div>
+
+
+<!-- ── FOOTER ── -->
+<div class="footer">
+  <div class="footer-note"><span class="zh">数据来源：PLTR 2025 FY 10-K · Palantir产品文档 · Forrester TEI Study · Airbus Skywise研究报告</span><span class="en">Sources: PLTR FY2025 10-K · Palantir product documents · Forrester TEI Study · Airbus Skywise research</span></div>
+  <div class="footer-note"><span class="zh">仅供内部学习参考</span><span class="en">For internal reference only</span></div>
+</div>
+
+</div><!-- /page -->
+
+<script>
+function setLang(lang) {
+  document.body.classList.toggle('en-mode', lang === 'en');
+  document.getElementById('btn-zh').classList.toggle('active', lang === 'zh');
+  document.getElementById('btn-en').classList.toggle('active', lang === 'en');
+  document.documentElement.lang = lang;
+}
+
+// scroll fade-in
+const observer = new IntersectionObserver((entries) => {
+  entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); } });
+}, { threshold: 0.08 });
+document.querySelectorAll('.fade-in').forEach(el => observer.observe(el));
+
+// animate bars on scroll
+const barObserver = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      e.target.querySelectorAll('.bar-fill').forEach(bar => {
+        const w = bar.style.width;
+        bar.style.width = '0';
+        setTimeout(() => { bar.style.width = w; }, 100);
+      });
+      barObserver.unobserve(e.target);
+    }
+  });
+}, { threshold: 0.3 });
+document.querySelectorAll('.card').forEach(c => {
+  if (c.querySelector('.bar-fill')) barObserver.observe(c);
+});
+</script>
+</body>
+</html>
